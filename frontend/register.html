@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Register</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 700px;
+      margin: auto;
+      padding: 20px;
+    }
+    nav a {
+      margin-right: 10px;
+    }
+    input, button {
+      width: 100%;
+      padding: 8px;
+      margin: 5px 0;
+    }
+    #reader {
+      margin-top: 15px;
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="login.html">Login</a>
+  <a href="register.html">Register</a>
+  <a href="vote.html">Vote</a>
+  <a href="admin.html">Admin</a>
+</nav>
+<hr>
+
+<h2>Voter Registration</h2>
+
+<form id="registerForm">
+  <input type="email" id="email" placeholder="Email" required />
+  <input type="text" id="fullname" placeholder="Full Name" required />
+  <input type="text" id="dob" placeholder="Date of Birth" required />
+  <input type="password" id="password" placeholder="Password" required />
+  <input type="text" id="scc" placeholder="SCC Code" required />
+  <button type="submit">Register</button>
+</form>
+
+<p id="message"></p>
+
+<h3>Scan SCC QR Code</h3>
+<div id="reader"></div>
+
+<script>
+  const qr = new Html5Qrcode("reader");
+  qr.start(
+    { facingMode: "environment" },
+    { fps: 10, qrbox: 250 },
+    (decodedText) => {
+      document.getElementById("scc").value = decodedText;
+      qr.stop();
+    }
+  );
+
+  registerForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const res = await fetch("/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: email.value,
+        fullname: fullname.value,
+        dob: dob.value,
+        password: password.value,
+        scc: scc.value
+      })
+    });
+
+    const text = await res.text();
+    message.innerText = text;
+
+    if (res.ok) {
+      window.location.href = "login.html";
+    }
+  });
+</script>
+
+</body>
+</html>

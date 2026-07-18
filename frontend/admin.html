@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>EC Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 1100px;
+      margin: auto;
+      padding: 20px;
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    nav button {
+      margin-left: auto;
+      padding: 6px 12px;
+    }
+    .card {
+      border: 1px solid #ccc;
+      padding: 10px;
+      margin-bottom: 15px;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 6px;
+      margin: 4px 0;
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="login.html">Login</a>
+  <a href="register.html">Register</a>
+  <a href="vote.html">Voter Dashboard</a>
+  <a href="admin.html" id="adminLink">EC Dashboard</a>
+  <button id="logoutBtn" onclick="logout()">Logout</button>
+</nav>
+<hr>
+
+<h2>Election Commission Dashboard</h2>
+
+<div class="card">
+  <h3>Create Referendum (Draft)</h3>
+  <input id="newTitle" placeholder="Title">
+  <textarea id="newDesc" placeholder="Description"></textarea>
+  <button onclick="createRef()">Create</button>
+</div>
+
+<div id="refs"></div>
+<p id="message"></p>
+
+<script>
+async function checkEC() {
+  const res = await fetch("/me", { credentials: "include" });
+  if (!res.ok) {
+    window.location.href = "login.html";
+    return;
+  }
+  const user = await res.json();
+  if (user.role !== "ec") {
+    window.location.href = "vote.html";
+    return;
+  }
+}
+
+async function loadReferendums() {
+  const res = await fetch("/vote/ec/referendums", { credentials: "include" });
+  const refsData = await res.json();
+
+  const resultsRes = await fetch("/vote/results", { credentials: "include" });
+  const results = await resultsRes.json();
+
+  refs.innerHTML = "";
+
+  refsData.forEach(ref => {
+    const div = document.createElement("div");
+    div.className = "card";
+
+    const refResults = results.filter(r => r.referendum_id === ref.referendum_id);
+
+    div.innerHTML = `
+      <strong>Status:</strong> ${ref.status}<br>
+      <input id="t-${ref.referendum_id}" value="${ref.text}">
+      <textarea id="d-${ref.referendum_id}">${ref.description || ""}</textarea>
+      <button onclick="updateRef(${ref.referendum_id})">Update (Draft)</button>
+      <button onclick="openRef(${ref.referendum_id})">Open</button>
+      <button onclick="closeRef(${ref.referendum_id})">Close</button>
+      <canvas id="c-${ref.referendum_id}"></canvas>
+
+      <input placeholder="Option 1" id="opt1-${ref.referendum_id}">
+      <input placeholder="Option 2" id="opt2-${ref.referendum_id}">
+      <button onclick="addOptions(${ref.referendum_id})">Add Options</button>
+
+    `;
+
+    refs.appendChild(div);
+
+    if (refResults.length) {
+      new Chart(document.getElementById(`c-${ref.referendum_id}`), {
+        type: "bar",
+        data: {
+          labels: refResults.map(r => r.optionText),
+          datasets: [{
+            label: "Votes",
+            data: refResults.map(r => r.votes),
+            backgroundColor: "rgba(54,162,235,0.6)"
+          }]
+        },
+        options: { scales: { y: { beginAtZero: true } } }
+      });
+    }
+  });
+}
+
+async function createRef() {
+  const res = await fetch("/vote/ec/referendum", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({
+      text: newTitle.value,
+      description: newDesc.value
+    })
+  });
+  message.innerText = await res.text();
+  loadReferendums();
+}
+
+async function updateRef(id) {
+  const res = await fetch(`/vote/ec/referendum/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({
+      text: document.getElementById(`t-${id}`).value,
+      description: document.getElementById(`d-${id}`).value
+    })
+  });
+  message.innerText = await res.text();
+  loadReferendums();
+}
+
+async function openRef(id) {
+  const res = await fetch(`/vote/ec/referendum/${id}/open`, {
+    method: "PUT",
+    credentials: "include"
+  });
+  message.innerText = await res.text();
+  loadReferendums();
+}
+
+async function closeRef(id) {
+  const res = await fetch(`/vote/ec/referendum/${id}/close`, {
+    method: "PUT",
+    credentials: "include"
+  });
+  message.innerText = await res.text();
+  loadReferendums();
+}
+
+async function logout() {
+  await fetch("/auth/logout", {
+    method: "POST",
+    credentials: "include"
+  });
+  window.location.href = "login.html";
+}
+
+
+checkEC();
+loadReferendums();
+</script>
+
+</body>
+</html>

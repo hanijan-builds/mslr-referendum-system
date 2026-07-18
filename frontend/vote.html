@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Voter Dashboard</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 900px;
+      margin: auto;
+      padding: 20px;
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    nav button {
+      margin-left: auto;
+      padding: 6px 12px;
+    }
+    button {
+      padding: 6px 12px;
+      margin: 5px 0;
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="login.html">Login</a>
+  <a href="register.html">Register</a>
+  <a href="vote.html">Voter Dashboard</a>
+  <a href="admin.html" id="adminLink" style="display:none;">EC Dashboard</a>
+  <button id="logoutBtn" onclick="logout()">Logout</button>
+</nav>
+<hr>
+
+<h2>Voter Dashboard</h2>
+<p>View open referendums and cast your vote.</p>
+
+<div id="referendums"></div>
+<p id="message"></p>
+
+<script>
+async function checkUser() {
+  const res = await fetch("/me", { credentials: "include" });
+  if (!res.ok) {
+    window.location.href = "login.html";
+    return;
+  }
+  const user = await res.json();
+  if (user.role === "ec") {
+    document.getElementById("adminLink").style.display = "inline";
+  }
+}
+
+async function loadReferendums() {
+  const res = await fetch("/vote/referendums", { credentials: "include" });
+  const data = await res.json();
+
+  referendums.innerHTML = "";
+  data.forEach(r => {
+    const div = document.createElement("div");
+    div.innerHTML = `
+      <h3>${r.text}</h3>
+      <p>${r.description || ""}</p>
+      <button onclick="loadOptions(${r.referendum_id})">View Options</button>
+      <div id="opts-${r.referendum_id}"></div>
+      <hr>
+    `;
+    referendums.appendChild(div);
+  });
+}
+
+async function loadOptions(id) {
+  const res = await fetch(`/vote/referendum/${id}/options`, { credentials: "include" });
+  const opts = await res.json();
+  const box = document.getElementById(`opts-${id}`);
+  box.innerHTML = "";
+
+  opts.forEach(o => {
+    const b = document.createElement("button");
+    b.innerText = o.option_text;
+    b.onclick = () => castVote(id, o.opt_id);
+    box.appendChild(b);
+  });
+}
+
+async function castVote(refId, optId) {
+  const res = await fetch("/vote/vote", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ referendum_id: refId, option_id: optId })
+  });
+  message.innerText = await res.text();
+}
+
+async function logout() {
+  await fetch("/auth/logout", {
+    method: "POST",
+    credentials: "include"
+  });
+  window.location.href = "login.html";
+}
+
+checkUser();
+loadReferendums();
+</script>
+
+</body>
+</html>
